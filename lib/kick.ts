@@ -134,6 +134,11 @@ export async function revokeKickToken(
 }
 
 export async function sendKickChat(accessToken: string, content: string): Promise<Response> {
+  const broadcasterId = requiredEnv("KICK_BROADCASTER_USER_ID").trim();
+  if (!/^\d+$/.test(broadcasterId) || !Number.isSafeInteger(Number(broadcasterId))) {
+    throw new Error("KICK_BROADCASTER_USER_ID must be a numeric Kick user ID.");
+  }
+
   return fetch(`${KICK_API}/chat`, {
     method: "POST",
     headers: {
@@ -141,7 +146,7 @@ export async function sendKickChat(accessToken: string, content: string): Promis
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      broadcaster_user_id: requiredEnv("KICK_BROADCASTER_USER_ID"),
+      broadcaster_user_id: Number(broadcasterId),
       content,
       type: "user",
     }),

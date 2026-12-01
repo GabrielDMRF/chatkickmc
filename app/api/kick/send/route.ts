@@ -80,8 +80,21 @@ export async function POST(request: NextRequest) {
   try {
     const response = await sendKickChat(accessToken, message);
     if (!response.ok) {
+      let providerMessage: string | undefined;
+      try {
+        const body = await response.json() as { message?: unknown };
+        if (typeof body.message === "string") {
+          providerMessage = body.message.slice(0, 300);
+        }
+      } catch {
+        providerMessage = undefined;
+      }
       console.error(`Kick chat request failed with status ${response.status}.`);
-      return NextResponse.json({ error: "Kick rejected the chat message", providerStatus: response.status }, { status: 502 });
+      return NextResponse.json({
+        error: "Kick rejected the chat message",
+        providerStatus: response.status,
+        ...(providerMessage ? { providerMessage } : {}),
+      }, { status: 502 });
     }
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error) {

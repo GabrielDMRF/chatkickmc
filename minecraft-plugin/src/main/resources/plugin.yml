@@ -1,0 +1,17 @@
+name: ChatKickMC
+version: 1.0.0
+main: com.gabrieldmrf.chatkickmc.ChatKickPlugin
+api-version: '1.21'
+description: Links Minecraft players to Kick and sends messages to the configured channel.
+commands:
+  kicklink:
+    description: Link your Kick account or send a Kick chat message.
+    usage: /kicklink <link|chat>
+    aliases: [klink]
+permissions:
+  chatkickmc.link:
+    description: Request a Kick account linking code.
+    default: true
+  chatkickmc.chat:
+    description: Send messages to the configured Kick channel.
+    default: true

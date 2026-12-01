@@ -1,13 +1,13 @@
 # KickLink para Minecraft
 
-Aplicación Next.js para vincular una cuenta de Kick y enviar mensajes desde un plugin de Minecraft. El backend usa Supabase con una clave exclusivamente de servidor; los tokens OAuth se cifran con AES-256-GCM antes de guardarse.
+Aplicación Next.js y plugin Paper para vincular una cuenta de Kick y enviar mensajes desde Minecraft. El backend usa Supabase con una clave exclusivamente de servidor; los tokens OAuth se cifran con AES-256-GCM antes de guardarse.
 
 ## Requisitos
 
 - Node.js 20.9 o posterior
 - Proyecto Supabase
 - Aplicación registrada en Kick con OAuth habilitado y una URI de callback HTTPS en producción
-- Plugin de Minecraft configurado con el mismo `API_SECRET_KEY`
+- Plugin Paper 1.21.11 configurado con el mismo `API_SECRET_KEY`
 
 ## Configuración
 
@@ -52,9 +52,14 @@ Usa una salida independiente para cada clave. No añadas `.env.local` al reposit
 Todas las llamadas del plugin requieren `Authorization: Bearer <API_SECRET_KEY>`.
 
 - `POST /api/mc/request-code` — cuerpo `{ "mcUuid": "...", "mcUsername": "..." }`. Devuelve `{ "code": "ABC234", "expiresIn": 600 }`.
+- `POST /api/mc/plugin-status` — consulta autenticada `{ "mcUuid": "..." }` para notificar en el juego cuando se complete la vinculación.
 - `POST /api/kick/send` — cuerpo `{ "mcUuid": "...", "message": "Hola chat" }`. Acepta hasta 400 caracteres, no permite saltos de línea y limita cada jugador a un mensaje cada 3 segundos.
 
 El plugin debe mostrar un enlace a `NEXT_PUBLIC_APP_URL/?code=<code>` junto con el código. Nunca envíes `API_SECRET_KEY` al cliente web ni lo incluyas en logs del servidor de Minecraft.
+
+El plugin Paper está en [`minecraft-plugin/`](./minecraft-plugin/). Compílalo desde esa carpeta con `mvn package`, instala `target/ChatKickMC-Paper.jar` en `plugins/` y configura el secreto en `plugins/ChatKickMC/config.yml`. El plugin usa `/kicklink link` y `/kicklink chat <mensaje>` para evitar colisionar con el comando administrativo `/kick` de Minecraft.
+
+Para dirigir los mensajes al canal Kick `diffrent`, configura `KICK_BROADCASTER_USER_ID=2922676` en las variables Production de Vercel y redepliega. El streamer no necesita vincular su cuenta: cada jugador autoriza su propia cuenta Kick, y el backend envía sus mensajes al ID de broadcaster configurado.
 
 ## OAuth, sesiones y tokens
 

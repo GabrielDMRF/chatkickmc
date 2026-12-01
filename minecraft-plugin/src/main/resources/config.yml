@@ -1,0 +1,6 @@
+# Use the deployed ChatKickMC site origin. Do not include a trailing path.
+api-base-url: "https://chatkickmc.vercel.app"
+
+# Paste the same API_SECRET_KEY configured for Production in Vercel.
+# This secret stays in the server's plugins/ChatKickMC/config.yml; never put it in the JAR.
+api-secret-key: ""
