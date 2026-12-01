@@ -25,6 +25,10 @@ El plugin no contiene ni necesita el `KICK_CLIENT_SECRET`; todo OAuth se realiza
 
 - `/kicklink link` (alias `/klink link`): genera el código y muestra un enlace clicable.
 - `/kicklink chat <mensaje>`: envía el mensaje al canal configurado en la API.
+- `/kchat <mensaje>` (alias `/kc`): atajo directo para enviar un mensaje.
+
+Minecraft completa `/kicklink` con `link` y `chat`; el contenido de los mensajes no se autocompleta. Si ya vinculaste tu cuenta, `/kicklink link` te confirma el usuario de Kick sin generar otro código.
+Al enviar correctamente un mensaje, el plugin confirma en Minecraft el usuario de Kick y el texto enviado.
 
 Después de autorizar Kick en el navegador, el plugin comprueba el estado durante un máximo de 10 minutos y avisa en el juego cuando la cuenta queda vinculada.
 

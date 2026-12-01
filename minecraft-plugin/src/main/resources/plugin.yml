@@ -8,6 +8,10 @@ commands:
     description: Link your Kick account or send a Kick chat message.
     usage: /kicklink <link|chat>
     aliases: [klink]
+  kchat:
+    description: Send a message to the configured Kick channel.
+    usage: /kchat <mensaje>
+    aliases: [kc]
 permissions:
   chatkickmc.link:
     description: Request a Kick account linking code.

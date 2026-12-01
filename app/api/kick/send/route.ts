@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 
 type KickAccount = {
   mc_uuid: string;
+  kick_username: string;
   access_token_encrypted: string;
   refresh_token_encrypted: string;
   access_token_expires_at: string;
@@ -44,7 +45,7 @@ export async function POST(request: NextRequest) {
 
   const { data, error } = await getSupabase()
     .from("kick_accounts")
-    .select("mc_uuid,access_token_encrypted,refresh_token_encrypted,access_token_expires_at")
+    .select("mc_uuid,kick_username,access_token_encrypted,refresh_token_encrypted,access_token_expires_at")
     .eq("mc_uuid", mcUuid)
     .maybeSingle();
   if (error) {
@@ -96,7 +97,10 @@ export async function POST(request: NextRequest) {
         ...(providerMessage ? { providerMessage } : {}),
       }, { status: 502 });
     }
-    return NextResponse.json({ success: true }, { status: 200 });
+    return NextResponse.json({
+      success: true,
+      kickUsername: account.kick_username,
+    }, { status: 200 });
   } catch (error) {
     console.error("Kick chat request failed:", error);
     return NextResponse.json({ error: "Could not reach Kick" }, { status: 502 });

@@ -8,6 +8,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -19,15 +20,17 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-public final class ChatKickPlugin extends JavaPlugin implements CommandExecutor {
+public final class ChatKickPlugin extends JavaPlugin implements CommandExecutor, TabCompleter {
     private static final Pattern LINK_CODE = Pattern.compile("^[A-HJ-NP-Z2-9]{6}$");
 
     private HttpClient httpClient;
@@ -43,13 +46,17 @@ public final class ChatKickPlugin extends JavaPlugin implements CommandExecutor 
             return;
         }
 
-        var command = getCommand("kicklink");
-        if (command == null) {
-            getLogger().severe("The kicklink command is missing from plugin.yml.");
+        var linkCommand = getCommand("kicklink");
+        var chatCommand = getCommand("kchat");
+        if (linkCommand == null || chatCommand == null) {
+            getLogger().severe("The kicklink or kchat command is missing from plugin.yml.");
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
-        command.setExecutor(this);
+        linkCommand.setExecutor(this);
+        linkCommand.setTabCompleter(this);
+        chatCommand.setExecutor(this);
+        chatCommand.setTabCompleter(this);
         httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
                 .build();
@@ -97,6 +104,10 @@ public final class ChatKickPlugin extends JavaPlugin implements CommandExecutor 
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (command.getName().equalsIgnoreCase("kchat")) {
+            sendChat(sender, label, args, 0);
+            return true;
+        }
         if (args.length == 0) {
             sendHelp(sender, label);
             return true;
@@ -104,10 +115,32 @@ public final class ChatKickPlugin extends JavaPlugin implements CommandExecutor 
 
         switch (args[0].toLowerCase(Locale.ROOT)) {
             case "link" -> requestLink(sender, label);
-            case "chat" -> sendChat(sender, label, args);
+            case "chat" -> sendChat(sender, label, args, 1);
             default -> sendHelp(sender, label);
         }
         return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(
+            CommandSender sender,
+            Command command,
+            String alias,
+            String[] args
+    ) {
+        if (!command.getName().equalsIgnoreCase("kicklink") || args.length != 1) {
+            return List.of();
+        }
+
+        String input = args[0].toLowerCase(Locale.ROOT);
+        List<String> completions = new ArrayList<>(2);
+        if (sender.hasPermission("chatkickmc.link") && "link".startsWith(input)) {
+            completions.add("link");
+        }
+        if (sender.hasPermission("chatkickmc.chat") && "chat".startsWith(input)) {
+            completions.add("chat");
+        }
+        return completions;
     }
 
     private void requestLink(CommandSender sender, String label) {
@@ -122,8 +155,26 @@ public final class ChatKickPlugin extends JavaPlugin implements CommandExecutor 
 
         String mcUuid = player.getUniqueId().toString();
         String mcUsername = player.getName();
-        player.sendMessage(Component.text("Solicitando código de vinculación...", NamedTextColor.GRAY));
+        player.sendMessage(Component.text("Comprobando tu vinculación con Kick...", NamedTextColor.GRAY));
         runPlayerTask(player, () -> {
+            JsonObject statusPayload = new JsonObject();
+            statusPayload.addProperty("mcUuid", mcUuid);
+            HttpResponse<String> statusResponse = postJson("api/mc/plugin-status", statusPayload);
+            if (statusResponse.statusCode() != 200) {
+                return apiFailure("No se pudo comprobar la vinculación", statusResponse);
+            }
+
+            JsonObject status = JsonParser.parseString(statusResponse.body()).getAsJsonObject();
+            if (status.has("linked") && status.get("linked").getAsBoolean()) {
+                String kickUsername = status.has("kickUsername") && !status.get("kickUsername").isJsonNull()
+                        ? status.get("kickUsername").getAsString()
+                        : "Kick";
+                return Component.text(
+                        "Ya estás vinculado a Kick como " + kickUsername + ". Usa /kchat <mensaje> para escribir.",
+                        NamedTextColor.GREEN
+                );
+            }
+
             JsonObject payload = new JsonObject();
             payload.addProperty("mcUuid", mcUuid);
             payload.addProperty("mcUsername", mcUsername);
@@ -150,7 +201,7 @@ public final class ChatKickPlugin extends JavaPlugin implements CommandExecutor 
         });
     }
 
-    private void sendChat(CommandSender sender, String label, String[] args) {
+    private void sendChat(CommandSender sender, String label, String[] args, int messageStart) {
         if (!sender.hasPermission("chatkickmc.chat")) {
             sender.sendMessage(Component.text("No tienes permiso para enviar mensajes.", NamedTextColor.RED));
             return;
@@ -159,12 +210,15 @@ public final class ChatKickPlugin extends JavaPlugin implements CommandExecutor 
             sender.sendMessage(Component.text("Este comando solo puede usarlo un jugador.", NamedTextColor.RED));
             return;
         }
-        if (args.length < 2) {
-            sender.sendMessage(Component.text("Uso: /" + label + " chat <mensaje>", NamedTextColor.YELLOW));
+        if (args.length <= messageStart) {
+            String usage = messageStart == 0
+                    ? "Uso: /" + label + " <mensaje>"
+                    : "Uso: /" + label + " chat <mensaje>";
+            sender.sendMessage(Component.text(usage, NamedTextColor.YELLOW));
             return;
         }
 
-        String message = String.join(" ", Arrays.copyOfRange(args, 1, args.length)).trim();
+        String message = String.join(" ", Arrays.copyOfRange(args, messageStart, args.length)).trim();
         if (message.isEmpty() || message.length() > 400 || message.contains("\n") || message.contains("\r")) {
             sender.sendMessage(Component.text("El mensaje debe tener entre 1 y 400 caracteres.", NamedTextColor.RED));
             return;
@@ -181,7 +235,14 @@ public final class ChatKickPlugin extends JavaPlugin implements CommandExecutor 
             if (response.statusCode() != 200) {
                 return apiFailure("No se pudo enviar el mensaje", response);
             }
-            return Component.text("Mensaje enviado al chat de Kick.", NamedTextColor.GREEN);
+            JsonObject result = JsonParser.parseString(response.body()).getAsJsonObject();
+            String kickUsername = result.has("kickUsername")
+                    ? result.get("kickUsername").getAsString()
+                    : "Kick";
+            return Component.text(
+                    "Enviado como " + kickUsername + ": " + message,
+                    NamedTextColor.GREEN
+            );
         });
     }
 
@@ -329,6 +390,8 @@ public final class ChatKickPlugin extends JavaPlugin implements CommandExecutor 
                 .append(Component.text(" - vincula tu cuenta de Kick", NamedTextColor.GRAY)));
         sender.sendMessage(Component.text("/" + label + " chat <mensaje>", NamedTextColor.YELLOW)
                 .append(Component.text(" - envía un mensaje al chat del streamer", NamedTextColor.GRAY)));
+        sender.sendMessage(Component.text("/kchat <mensaje> (alias /kc)", NamedTextColor.YELLOW)
+                .append(Component.text(" - atajo para enviar un mensaje", NamedTextColor.GRAY)));
     }
 
     @FunctionalInterface
