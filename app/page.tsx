@@ -170,7 +170,7 @@ export default function Home() {
                   </div>
                   <div className="mt-5 rounded-xl border border-white/[0.07] bg-black/20 px-4 py-3.5">
                     <p className="text-xs text-zinc-500">En el servidor, escribe</p>
-                    <code className="mt-1.5 block font-mono text-sm text-kick">/kick chat &lt;mensaje&gt;</code>
+                    <code className="mt-1.5 block font-mono text-sm text-kick">/kchat &lt;mensaje&gt;</code>
                   </div>
                   <button
                     onClick={() => void unlinkAccount()}
@@ -229,7 +229,7 @@ export default function Home() {
               {[
                 ["01", "Abre el enlace", "Usa el enlace de vinculación que aparece en el chat del juego."],
                 ["02", "Autoriza con Kick", "Inicia sesión en Kick y acepta los permisos solicitados."],
-                ["03", "Escribe desde Minecraft", "Usa /kick chat y tu mensaje llegará al streamer."],
+                ["03", "Escribe desde Minecraft", "Usa /kchat <mensaje> y tu mensaje llegará al streamer."],
               ].map(([number, title, description]) => (
                 <div key={number} className="flex gap-4">
                   <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border text-xs font-semibold ${number === "02" ? "border-violet-400/20 bg-violet-400/[0.08] text-violet-300" : "border-white/[0.08] bg-white/[0.03] text-zinc-400"}`}>{number}</span>
